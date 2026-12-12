@@ -4139,5 +4139,32 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 </script>
+<!-- ============ お客様カルテ連携(仕様をカルテに送る) ============ -->
+<script src="https://kitazume3432.github.io/customer-karte/karte-link.js"></script>
+<script>
+(function(){
+  if(!window.KarteLink) return;
+  var K=window.KarteLink;
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function specItems(){var out=[];var p=(typeof App!=='undefined')&&App.project;((p&&p.slides)||[]).forEach(function(sl){if(sl&&sl.kind==='cardgrid'&&Array.isArray(sl.groups))sl.groups.forEach(function(g){((g&&g.items)||[]).forEach(function(raw){var it=normalizeCardgridItem(raw);if(it.label.trim()&&it.value.trim())out.push({group:(g&&g.heading)||'',label:it.label.trim(),value:it.value.trim()});});});});return out;}
+  function owner(){var p=(typeof App!=='undefined')&&App.project;var t=((p&&p.slides)||[]).filter(function(s){return s&&s.kind==='title';})[0];return ((t&&t.ownerLine)||(p&&p.name)||'').replace(/[\s　]/g,'');}
+  var st=document.createElement('style');st.textContent='#klSpecBtn{position:fixed;left:14px;bottom:14px;z-index:9000;background:#AD8A5C;color:#fff;border:0;border-radius:20px;padding:10px 16px;font:14px "Yu Gothic","游ゴシック",sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}#klSpecOv{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center}#klSpecOv .m{background:#faf7f2;color:#232323;border-radius:8px;padding:20px 22px;width:min(520px,92vw);font:14px/1.6 "Yu Gothic","游ゴシック",sans-serif}#klSpecOv select{width:100%;padding:7px;margin:8px 0;font:inherit}#klSpecOv button{background:#AD8A5C;color:#fff;border:0;border-radius:4px;padding:7px 14px;margin-left:6px;cursor:pointer;font:inherit}#klSpecOv button.sub{background:#fff;color:#232323;border:1px solid #bbb}@media print{#klSpecBtn,#klSpecOv{display:none!important}}';document.head.appendChild(st);
+  var b=document.createElement('button');b.id='klSpecBtn';b.textContent='カルテに仕様を送る';document.body.appendChild(b);
+  b.onclick=function(){
+    var list=K.getAll(),items=specItems(),own=owner(),pre=new URLSearchParams(location.search).get('karte');
+    if(!pre){list.forEach(function(c){var n=((c.values&&c.values.name)||'').replace(/[\s　]/g,'');if(n&&own.indexOf(n)>=0)pre=c.id;});}
+    var ov=document.createElement('div');ov.id='klSpecOv';
+    ov.innerHTML='<div class="m"><b style="font-size:16px">カルテに仕様を送る</b><p style="margin:6px 0;color:#666">「主要な仕様・設備」の '+items.length+' 項目を、選んだお客様のカルテに送ります。カルテの「申請・長期」→「仕様プレゼンから入れる」で使えます。</p>'+
+      '<select id="klSpecSel"><option value="">― お客様を選択 ―</option>'+list.map(function(c){return '<option value="'+esc(c.id)+'"'+(c.id===pre?' selected':'')+'>'+esc(K.label(c))+'</option>';}).join('')+'</select>'+
+      '<div id="klSpecMsg" style="font-size:13px;min-height:1.4em"></div><div style="text-align:right"><button class="sub" id="klSpecClose">閉じる</button><button id="klSpecGo">送る</button></div></div>';
+    document.body.appendChild(ov);
+    ov.querySelector('#klSpecClose').onclick=function(){ov.remove();};
+    ov.querySelector('#klSpecGo').onclick=function(){var id=ov.querySelector('#klSpecSel').value,msg=ov.querySelector('#klSpecMsg');if(!id){msg.textContent='お客様を選んでください';return;}if(!items.length){msg.textContent='「主要な仕様・設備」に入力された項目がありません';return;}
+      var c=K.get(id);c.spec={at:new Date().toISOString(),project:own,items:items};K.upsert(c);msg.textContent='送りました。同期中…';
+      K.sync().then(function(r){msg.textContent=r.ok?'送りました(全端末に同期済み)':(r.reason==='notoken'?'送りました(この端末のカルテに保存。同期はカルテの設定のトークンが必要)':'送りました(同期は失敗:'+r.reason+')');});};
+  };
+  if(!K.getAll().length&&K.getToken())K.sync();
+})();
+</script>
 </body>
 </html>
